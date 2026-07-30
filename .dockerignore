@@ -1,0 +1,15 @@
+.env
+.env.*
+.venv
+.pytest_cache
+__pycache__
+*.pyc
+*.db
+*.db-wal
+*.db-shm
+tests
+.git
+.gitignore
+backup-*.tar.gz
+dist
+geoip/*.mmdb*

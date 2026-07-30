@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}3x-ui Monitor{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  {% block styles %}{% endblock %}
+  {% block head %}{% endblock %}
+</head>
+<body>
+  {% if session.get('user_id') %}
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('web.dashboard') }}"><span class="brand-mark">3X</span><span>节点监控</span></a>
+    <nav aria-label="主导航">
+      <a href="{{ url_for('web.dashboard') }}" class="{{ 'active' if request.endpoint == 'web.dashboard' else '' }}">总览</a>
+      <a href="{{ url_for('web.connections') }}" class="{{ 'active' if request.endpoint == 'web.connections' else '' }}">实时接入</a>
+      <a href="{{ url_for('web.geoip_admin') }}" class="{{ 'active' if request.endpoint in ['web.geoip_admin', 'web.upload_geoip', 'web.rollback_geoip'] else '' }}">IP 数据库</a>
+      <a href="{{ url_for('web.alerts') }}" class="{{ 'active' if request.endpoint == 'web.alerts' else '' }}">告警</a>
+      <a href="{{ url_for('web.settings') }}" class="{{ 'active' if request.endpoint == 'web.settings' else '' }}">设置</a>
+    </nav>
+    <form action="{{ url_for('web.logout') }}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button ghost" type="submit">退出</button>
+    </form>
+  </header>
+  {% endif %}
+  <main class="{{ 'app-shell' if session.get('user_id') else 'auth-shell' }}">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}<div class="flash-stack" aria-live="polite">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

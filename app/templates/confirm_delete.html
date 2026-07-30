@@ -1,0 +1,3 @@
+{% extends "base.html" %}
+{% block title %}确认删除 · 3x-ui Monitor{% endblock %}
+{% block content %}<section class="login-panel"><h1>删除数据源</h1><p>将删除 {{ source.name }} 的节点快照、客户端快照和告警记录。此操作不会修改远端 3x-ui。</p><dl><dt>地址</dt><dd>{{ source.base_url }}</dd></dl><form method="post" class="stack-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button danger-button" type="submit">确认删除</button><a class="button secondary" href="{{ url_for('web.settings') }}">取消</a></form></section>{% endblock %}

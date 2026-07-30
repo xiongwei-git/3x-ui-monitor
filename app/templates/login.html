@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}登录 · 3x-ui Monitor{% endblock %}
+{% block content %}
+<section class="login-panel">
+  <span class="brand-mark large">3X</span><h1>节点监控</h1><p>登录查看节点状态和异常记录。</p>
+  <form method="post" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>账号<input name="username" required autocomplete="username"></label>
+    <label>密码<input name="password" type="password" required autocomplete="current-password"></label>
+    <button class="button primary" type="submit">登录</button>
+  </form>
+</section>
+{% endblock %}

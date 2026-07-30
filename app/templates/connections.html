@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}实时接入 · 3x-ui Monitor{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="{{ refresh_seconds }}">{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <h1>实时接入</h1>
+    <p>每 {{ refresh_seconds }} 秒刷新 · 最后观察：{{ format_time(last_seen) }} · 加密保留 {{ retention_days }} 天</p>
+  </div>
+</div>
+
+<section class="metrics" aria-label="实时接入指标">
+  <div><span>当前连接</span><strong>{{ summary.active_connections }}</strong></div>
+  <div><span>在线客户端</span><strong>{{ summary.active_clients }}</strong></div>
+  <div><span>活跃 IP</span><strong>{{ summary.active_ips }}</strong></div>
+  <div><span>来源节点</span><strong>{{ summary.active_nodes }}</strong></div>
+</section>
+
+{% if not geoip_status.city or not geoip_status.asn %}
+<section class="notice warning-notice" role="status">
+  <strong>GeoIP 数据未完整配置</strong>
+  <span>完整 IP 和来源节点仍会正常采集；缺少的地区或 ASN 字段显示为“-”。</span>
+</section>
+{% endif %}
+
+<section class="band">
+  <form class="connection-filters" method="get" aria-label="连接筛选">
+    <label>状态
+      <select name="status">
+        <option value="active" {{ 'selected' if selected_status == 'active' else '' }}>当前活跃</option>
+        <option value="all" {{ 'selected' if selected_status == 'all' else '' }}>最近 {{ retention_days }} 天</option>
+      </select>
+    </label>
+    <label>来源节点
+      <select name="node">
+        <option value="">全部节点</option>
+        {% for node in node_options %}
+        {% set node_token = node.source_id ~ ':' ~ node.node_key %}
+        <option value="{{ node_token }}" {{ 'selected' if selected_node == node_token else '' }}>{{ node.node_name }} · {{ node.source_name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="filter-search">搜索
+      <input name="q" value="{{ query }}" maxlength="120" placeholder="客户端、完整 IP、地区、ASN 或运营商">
+    </label>
+    <div class="filter-actions">
+      <button class="button primary" type="submit">筛选</button>
+      <a class="button secondary" href="{{ url_for('web.connections') }}">清除</a>
+    </div>
+  </form>
+</section>
+
+<section class="band">
+  <div class="section-heading">
+    <h2>连接记录</h2>
+    <span>最多显示 500 条；完整 IP 不写入日志或通知</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>状态</th><th>最后出现</th><th>客户端</th><th>完整 IP</th><th>地区</th><th>来源节点</th><th>ASN / 运营商</th></tr></thead>
+      <tbody>
+      {% for connection in connections %}
+        <tr>
+          <td><span class="status {{ 'ok' if connection.active else 'muted' }}">{{ '活跃' if connection.active else '历史' }}</span></td>
+          <td>{{ format_time(connection.last_seen) }}<small>首次 {{ format_time(connection.first_seen) }}</small></td>
+          <td><strong>{{ connection.client_email }}</strong></td>
+          <td><code class="ip-address">{{ connection.ip_address }}</code><small>IPv{{ connection.ip_version }}</small></td>
+          <td>{{ connection.location or '-' }}{% if connection.country_code %}<small>{{ connection.country_code }}</small>{% endif %}</td>
+          <td><strong>{{ connection.node_label }}</strong><small>{{ connection.source_name }}</small></td>
+          <td>{% if connection.asn %}<strong>AS{{ connection.asn }}</strong>{% else %}-{% endif %}<small>{{ connection.as_org or '-' }}</small></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="empty">当前筛选条件下没有连接记录</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

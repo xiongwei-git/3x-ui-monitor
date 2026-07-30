@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}首次配置 · 3x-ui Monitor{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='setup.css') }}">{% endblock %}
+{% block content %}
+<section class="setup-panel">
+  <div class="setup-heading">
+    <span class="brand-mark large">3X</span>
+    <div><h1>首次配置</h1><p>完成管理员、飞书通知和第一个 3x-ui 数据源设置。</p></div>
+  </div>
+  {% if setup_error %}
+  <div class="setup-error" role="alert">
+    <strong>配置未保存</strong>
+    <span>{{ setup_error }}</span>
+  </div>
+  {% endif %}
+  <form method="post" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <fieldset><legend>安装验证</legend>
+      <label>一次性安装码<input name="setup_token" value="{{ form_data.setup_token }}" type="password" required maxlength="4096" autocomplete="one-time-code"></label>
+    </fieldset>
+    <fieldset><legend>管理员</legend>
+      <label>账号<input name="username" value="{{ form_data.username }}" required autocomplete="username" maxlength="40"></label>
+      <label>密码<input name="password" value="{{ form_data.password }}" type="password" required minlength="12" maxlength="4096" autocomplete="new-password"></label>
+      <label>确认密码<input name="password_confirm" value="{{ form_data.password_confirm }}" type="password" required minlength="12" maxlength="4096" autocomplete="new-password"></label>
+    </fieldset>
+    <fieldset><legend>飞书通知</legend>
+      <label class="wide">Webhook<input name="feishu_webhook" value="{{ form_data.feishu_webhook }}" type="url" required maxlength="2048" autocomplete="off"></label>
+      <label>签名密钥<input name="feishu_secret" value="{{ form_data.feishu_secret }}" type="password" required maxlength="4096" autocomplete="off"></label>
+      <label>关键词<input name="feishu_keyword" value="{{ form_data.feishu_keyword }}" required maxlength="80"></label>
+    </fieldset>
+    <fieldset><legend>3x-ui 数据源</legend>
+      <label>名称<input name="source_name" value="{{ form_data.source_name }}" required maxlength="80"></label>
+      <label>类型<select name="source_type"><option value="cluster" {{ 'selected' if form_data.source_type == 'cluster' else '' }}>主面板（自动发现子节点）</option><option value="standalone" {{ 'selected' if form_data.source_type == 'standalone' else '' }}>独立面板</option></select></label>
+      <label class="wide">面板基础地址<input name="base_url" value="{{ form_data.base_url }}" type="url" placeholder="https://host:port/custom-path" required autocomplete="off"></label>
+      <label class="wide">API Token<input name="api_token" value="{{ form_data.api_token }}" type="password" required maxlength="4096" autocomplete="off"></label>
+      <p class="field-note wide">API Token 是完整管理员凭据。系统只调用只读监控接口，并加密保存。</p>
+    </fieldset>
+    <button class="button primary wide" type="submit">验证并完成配置</button>
+  </form>
+</section>
+{% endblock %}

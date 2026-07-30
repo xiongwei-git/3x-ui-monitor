@@ -1,0 +1,8 @@
+{$MONITOR_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy monitor:8080
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	}
+}

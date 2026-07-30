@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}IP 数据库 · 3x-ui Monitor{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <h1>IP 数据库</h1>
+    <p>管理本地 MaxMind MMDB 文件；完整客户端 IP 不会发送给外部查询服务。</p>
+  </div>
+</div>
+
+<section class="notice">
+  <strong>安全边界</strong>
+  <span>上传文件会先验证数据库类型，再原子替换并热加载。每类数据库保留一个上一版本用于回滚。</span>
+</section>
+
+<div class="geoip-grid">
+  {% for database in databases %}
+  <section class="band geoip-card">
+    <div class="section-heading">
+      <div>
+        <h2>{{ database.label }}</h2>
+        <span>{{ database.filename }}</span>
+      </div>
+      <span class="status {{ 'ok' if database.valid and database.loaded else ('critical' if database.error else 'muted') }}">
+        {{ '已加载' if database.valid and database.loaded else ('文件异常' if database.error else '未安装') }}
+      </span>
+    </div>
+
+    <dl class="database-meta">
+      <div><dt>数据库类型</dt><dd>{{ database.database_type or '-' }}</dd></div>
+      <div><dt>数据构建时间</dt><dd>{{ format_time(database.build_epoch) }}</dd></div>
+      <div><dt>文件更新时间</dt><dd>{{ format_time(database.modified_at) }}</dd></div>
+      <div><dt>文件大小</dt><dd>{{ human_bytes(database.size) if database.present else '-' }}</dd></div>
+      <div><dt>IP 支持</dt><dd>{{ 'IPv4 + IPv6' if database.ip_version == 6 else ('IPv4' if database.ip_version == 4 else '-') }}</dd></div>
+      <div><dt>网络节点数</dt><dd>{{ database.node_count or '-' }}</dd></div>
+    </dl>
+
+    {% if database.error %}
+    <p class="database-error" role="alert">{{ database.error }}</p>
+    {% endif %}
+
+    <form
+      method="post"
+      action="{{ url_for('web.upload_geoip', kind=database.kind) }}"
+      enctype="multipart/form-data"
+      class="database-upload"
+    >
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>上传新的 MMDB 文件
+        <input name="database" type="file" accept=".mmdb,application/octet-stream" required>
+      </label>
+      <p>最大 {{ human_bytes(upload_max_bytes) }}；验证成功后立即生效。</p>
+      <button class="button primary" type="submit">{{ '验证并替换' if database.present else '验证并安装' }}</button>
+    </form>
+
+    <div class="database-actions">
+      <form method="post" action="{{ url_for('web.rollback_geoip', kind=database.kind) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button secondary" type="submit" {% if not database.backup_available %}disabled{% endif %}>回滚上一版本</button>
+      </form>
+      <span>{{ '已有可回滚版本' if database.backup_available else '暂无上一版本' }}</span>
+    </div>
+  </section>
+  {% endfor %}
+</div>
+
+<section class="band">
+  <div class="section-heading">
+    <h2>自动更新</h2>
+    <span>可选能力</span>
+  </div>
+  <div class="geoip-guidance">
+    <p>可以使用项目提供的 MaxMind 官方更新容器，每 24 小时检查一次 City 和 ASN 数据库。</p>
+    <p>自动更新与本页面上传共用独立的 GeoIP 数据卷；应用检测到文件变化后会自动热加载。</p>
+    <p>MaxMind Account ID 和 License Key 只放在部署服务器的 <code>.geoip.env</code> 中，不会进入应用容器。</p>
+  </div>
+</section>
+{% endblock %}

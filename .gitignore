@@ -1,0 +1,15 @@
+.env
+.geoip.env
+.DS_Store
+PROJECT_BRIEF.md
+PROJECT_MEMORY.md
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+dist/
+*.db
+*.db-wal
+*.db-shm
+geoip/*.mmdb*
