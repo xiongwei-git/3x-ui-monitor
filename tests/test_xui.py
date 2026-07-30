@@ -3,7 +3,7 @@ from app.xui import XUIClient, canonical_ip, parse_client_connections, parse_cli
 
 def test_cluster_snapshot_uses_one_master_response_and_discards_node_tokens():
     snapshot = parse_snapshot(
-        source_name="Singapore",
+        source_name="Primary Panel",
         is_cluster=True,
         status={
             "cpu": 12.5,
@@ -45,7 +45,7 @@ def test_cluster_snapshot_uses_one_master_response_and_discards_node_tokens():
         ip_window_seconds=1800,
     )
 
-    assert [node.name for node in snapshot.nodes] == ["Singapore", "US-01"]
+    assert [node.name for node in snapshot.nodes] == ["Primary Panel", "US-01"]
     assert all(not hasattr(node, "api_token") for node in snapshot.nodes)
     assert snapshot.clients[0].ip_count == 1
     assert snapshot.clients[0].traffic_total == 30
@@ -84,7 +84,7 @@ def test_online_clients_are_unioned_across_paged_summary():
     clients = parse_clients(
         client_pages=[
             {
-                "summary": {"online": ["Singapore", "America-2"]},
+                "summary": {"online": ["unused", "America-2"]},
                 "items": [
                     {"email": "America-2", "enable": True, "traffic": {"up": 10, "down": 20, "lastOnline": 123}},
                     {"email": "America-3", "enable": True, "traffic": {"up": 30, "down": 40}},

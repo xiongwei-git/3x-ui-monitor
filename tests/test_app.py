@@ -78,7 +78,7 @@ def test_alert_state_can_be_written(tmp_path):
 def test_first_run_setup_encrypts_secrets_and_opens_dashboard(tmp_path, monkeypatch):
     app = make_app(tmp_path)
     snapshot = SourceSnapshot(
-        nodes=[NodeSnapshot("local", "Singapore", True, "online", "running")],
+        nodes=[NodeSnapshot("local", "Primary Panel", True, "online", "running")],
         clients=[],
     )
     monkeypatch.setattr("app.views.XUIClient.fetch_snapshot", lambda *_args, **_kwargs: snapshot)
@@ -99,7 +99,7 @@ def test_first_run_setup_encrypts_secrets_and_opens_dashboard(tmp_path, monkeypa
             "feishu_webhook": "https://open.feishu.cn/open-apis/bot/v2/hook/test",
             "feishu_secret": "signing-secret",
             "feishu_keyword": "告警：",
-            "source_name": "Singapore",
+            "source_name": "Primary Panel",
             "source_type": "cluster",
             "base_url": "https://panel.example.com/custom",
             "api_token": "full-admin-token",
@@ -138,8 +138,8 @@ def test_failed_setup_is_explicit_and_preserves_submitted_fields_without_caching
             "password_confirm": "correct-horse-battery",
             "feishu_webhook": "https://open.feishu.cn/open-apis/bot/v2/hook/secret-hook-id",
             "feishu_secret": "signing-secret",
-            "feishu_keyword": "吹哨人告警：",
-            "source_name": "Singapore Primary",
+            "feishu_keyword": "监控告警：",
+            "source_name": "Backup Panel",
             "source_type": "standalone",
             "base_url": "https://panel.example.com/custom",
             "api_token": "full-admin-token",
@@ -150,7 +150,7 @@ def test_failed_setup_is_explicit_and_preserves_submitted_fields_without_caching
     assert "配置未保存" in response.text
     assert "测试连接失败" in response.text
     assert 'value="admin-user"' in response.text
-    assert 'value="Singapore Primary"' in response.text
+    assert 'value="Backup Panel"' in response.text
     assert 'value="https://panel.example.com/custom"' in response.text
     assert '<option value="standalone" selected>' in response.text
     assert 'value="setup-token-123456"' in response.text
@@ -182,7 +182,7 @@ def test_connections_page_requires_login_and_decrypts_ip_only_for_admin(tmp_path
         ).lastrowid
         db.execute(
             "INSERT INTO sources(name,base_url,api_token,source_type,created_at) VALUES(?,?,?,?,?)",
-            ("Singapore", "https://example.com", app.extensions["secret_box"].encrypt("token"), "cluster", now),
+            ("Primary Panel", "https://example.com", app.extensions["secret_box"].encrypt("token"), "cluster", now),
         )
         db.execute(
             "INSERT INTO nodes VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
