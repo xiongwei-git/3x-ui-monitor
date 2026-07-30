@@ -46,7 +46,8 @@ in-process. Horizontal replicas require moving scheduling to a separate worker a
 lease before they are safe.
 
 The base Docker deployment binds Gunicorn to a host loopback port for SSH-tunnel access. Public
-deployments add the Caddy Compose overlay, which terminates HTTPS and forwards traffic over the
-private Compose network. An optional MaxMind `geoipupdate` overlay writes only to the shared
-GeoIP volume and receives its credentials through a separate `.geoip.env` file. Runtime secrets,
-SQLite data, MMDB files, and updater credentials are not included in release archives.
+deployments can optionally add the separate Caddy Compose service, which terminates HTTPS and
+forwards traffic over the private Compose network; an existing host reverse proxy can be used
+instead. An optional MaxMind `geoipupdate` overlay writes only to the shared GeoIP volume and
+receives its credentials through a separate `.geoip.env` file. Runtime secrets, SQLite data, MMDB
+files, and updater credentials are not included in release archives.

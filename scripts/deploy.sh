@@ -13,7 +13,8 @@ Usage:
   ./scripts/deploy.sh [--domain monitor.example.com] [--port 18088]
 
 Without --domain, the web port binds to 127.0.0.1 and should be accessed
-through an SSH tunnel. With --domain, Caddy exposes automatic HTTPS on 80/443.
+through an SSH tunnel. With --domain, the optional Caddy service exposes
+automatic HTTPS on 80/443.
 EOF
 }
 

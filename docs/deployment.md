@@ -35,16 +35,40 @@ ssh -L 18088:127.0.0.1:18088 <user>@<server-ip>
 
 ## 3. 域名 HTTPS 部署
 
+项目没有把 Caddy 安装在监控应用镜像中。域名部署有两种方式，根据服务器现状选择
+其中一种。
+
+### 3.1 使用项目提供的可选 Caddy 容器
+
+仓库中的 `compose.caddy.yaml` 是可选的 Compose 组件。使用 `--domain` 参数时，
+部署脚本会拉取官方 `caddy:2-alpine` 镜像，在监控容器之外启动独立的 Caddy
+容器，并让它负责 HTTPS 证书和反向代理。
+
 1. 将域名的 A/AAAA 记录解析到服务器。
-2. 云防火墙放行 `80/tcp`、`443/tcp` 和 `443/udp`。
-3. 执行：
+2. 确认服务器的 `80/443` 端口没有被 Nginx、宝塔或其他服务占用。
+3. 云防火墙放行 `80/tcp`、`443/tcp` 和 `443/udp`。
+4. 执行：
 
 ```sh
 ./scripts/deploy.sh --domain monitor.example.com
 ```
 
-Caddy 会自动申请证书。首次签发前，域名必须已经解析到这台服务器，而且 80/443
-不能被其他 Web 服务占用。访问地址为 `https://monitor.example.com`。
+只有这种部署方式会启动项目提供的 Caddy 容器。它会自动申请和续期证书，访问地址为
+`https://monitor.example.com`。
+
+### 3.2 使用服务器现有的反向代理
+
+如果服务器已经运行 Nginx、宝塔或其他 Caddy，不要使用 `--domain` 参数，也不要
+启动 `compose.caddy.yaml`：
+
+```sh
+./scripts/deploy.sh
+```
+
+保持监控服务监听 `127.0.0.1:18088`，在 `.env` 中将 `COOKIE_SECURE` 设置为
+`true`，执行 `docker compose up -d` 让配置生效，然后让现有 Web 服务器反向代理到
+`http://127.0.0.1:18088`。域名、HTTPS 证书和续期均由现有 Web 服务器管理，项目
+提供的 Caddy 容器不会参与。
 
 ## 4. 首次配置
 
@@ -81,7 +105,7 @@ chmod 600 .geoip.env
 docker compose -f compose.yaml -f compose.geoip.yaml up -d
 ```
 
-使用 Caddy 时同时包含三个 Compose 文件：
+使用项目提供的可选 Caddy 容器时，同时包含三个 Compose 文件：
 
 ```sh
 docker compose \
@@ -137,7 +161,7 @@ docker compose logs --tail=200 monitor
 - SQLite 数据：Docker 命名卷 `monitor-data`。
 - GeoIP 数据：独立 Docker 命名卷 `geoip-data`。
 - MaxMind 自动更新凭据：可选的 `.geoip.env`，权限为 `600`，仅更新容器可见。
-- Caddy 证书：Docker 命名卷 `caddy-data`。
+- 可选 Caddy 容器的证书：Docker 命名卷 `caddy-data`。
 
 容器使用非 root 用户、只读根文件系统、最小 Linux capabilities 和日志轮转。当前
 调度器在进程内运行，因此只应部署一个 `monitor` 实例。
