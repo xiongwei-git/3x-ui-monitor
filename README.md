@@ -1,113 +1,148 @@
-# ThreeXUI Monitor
+# 3x-ui Monitor
 
-面向 3x-ui 3.5.0 的只读异常监控控制台。通过官方 Bearer API Token
-采集主机、节点、客户端流量和来源 IP 统计，使用飞书机器人发送异常与恢复通知。
+一个面向 3x-ui 3.5.0 的自托管 Web 监控控制台。
 
-## 项目边界
+它通过 3x-ui Bearer API 远程采集面板、节点、客户端和来源 IP 信息，集中展示运行状态，
+并在异常发生或恢复时发送通知。监控服务可以部署在独立服务器上，不需要与 3x-ui
+安装在同一台主机。
 
-这是通用的 Docker/Web 版本，不是部署在新加坡服务器上的 systemd 脚本版：
+> 当前项目处于早期版本。建议先在受控环境验证 3x-ui API 兼容性、告警阈值和数据留存
+> 策略，再用于正式监控。
 
-- `VPSOps` 负责 VPS 清单、SSH、系统维护和经过确认的 3x-ui 管理操作。
-- `ThreeXUIScriptMonitor` 负责新加坡生产脚本监控，读取本机 SQLite 并通知
-  AlertBridge。
-- 本项目通过远程 3x-ui API Token 采集数据，提供 Web 页面，当前直接调用飞书
-  机器人，并可部署到中立服务器。
+## 主要能力
 
-本项目不会替代或修改脚本版实例，也不共享其配置、状态、密钥和 AlertBridge
-去重记录。两个监控可以并行用于评估，但正式长期运行前应明确各自告警范围，避免
-同一异常重复通知。
+- 一个主面板 Token 自动发现和展示其管理的子节点。
+- 支持添加多个主面板或独立面板数据源。
+- 展示节点状态、Xray 状态、CPU、内存、延迟和版本。
+- 每 10 秒更新在线客户端及连接来源。
+- 查看完整 IPv4/IPv6、客户端、来源节点、地区和 ASN/网络组织。
+- 按状态、节点、客户端、完整 IP、地区或 ASN 检索最近连接。
+- 检测节点离线、心跳超时、Xray 异常、多 IP 和流量突增。
+- 告警去重、定期重复提醒和恢复通知。
+- 在后台上传、验证、热加载和回滚 MaxMind MMDB 数据库。
+- 支持 Docker Compose、Caddy 自动 HTTPS、备份和迁移。
 
-## 主面板 Token
+监控只调用 3x-ui 查询接口，不会修改面板配置、重启服务、封禁 IP 或执行升级。
 
-如果一个 3x-ui 主面板已经管理其他节点，只添加主面板的一个 API Token 即可。
-系统调用主面板的节点和客户端聚合接口，自动展示所有子节点。没有接入主面板的独立
-3x-ui 才需要作为单独数据源添加。
+## 适合什么场景
 
-API Token 是 3x-ui 的完整管理员凭据。本应用只调用监控接口，不提供任何修改、重启、
-升级或删除操作；Token 使用 Fernet 加密后存入 SQLite，原始 API 响应不落盘、不写日志。
+这个项目适合希望通过一个 Web 页面远程查看一个或多个 3x-ui 面板的人：
 
-## 功能
+- 3x-ui 分布在多台服务器，希望集中观察。
+- 主面板管理多个子节点，需要看到客户端来自哪个节点。
+- 需要保留短期连接历史，用于排查临时连接、节点切换或异常 IP。
+- 不希望把客户端 IP 发送给第三方 GeoIP 查询 API。
 
-- 首次启动向导：一次性安装码、管理员、飞书和首个数据源。
-- 多数据源：主面板自动发现子节点，独立面板单独添加。
-- 运行总览：节点、Xray、CPU、内存、延迟、客户端、流量和来源 IP 数量。
-- 实时接入：每 10 秒更新完整 IP、客户端、来源节点、地区、ASN 和运营商信息。
-- IP 数据库后台：查看 MMDB 元数据，验证并上传新版本，保留一个可回滚版本。
-- 异常检测：节点离线、Xray 异常、心跳超时、配置未同步、多 IP、流量突增。
-- 告警去重：默认六小时重复提醒，恢复后发送恢复通知。
-- Docker 单容器、SQLite 数据卷、非 root、只读根文件系统。
+如果你只需要监控一台主机、希望完全不使用 Docker 和 Web UI，可以选择轻量版
+[3x-ui-monitor-lite](https://github.com/xiongwei-git/3x-ui-monitor-lite)。Lite 版直接读取
+本机 3x-ui SQLite 和服务状态，使用 systemd/LaunchDaemon 调度，资源占用更低。
 
-## 快速部署
+|  | 3x-ui Monitor | 3x-ui Monitor Lite |
+| --- | --- | --- |
+| 数据来源 | 远程 Bearer API | 本机 SQLite 和服务状态 |
+| 部署位置 | 任意可访问 3x-ui API 的服务器 | 3x-ui 所在主机 |
+| 管理界面 | Web 控制台 | 无 UI |
+| 运行方式 | Docker Compose | Python + systemd/LaunchDaemon |
+| 多数据源 | 支持 | 每个安装实例监控本机 |
+| 连接历史 | 加密保存，默认 7 天 | 默认不保存原始 IP |
 
-服务器需要 Docker Engine、Docker Compose v2 和 OpenSSL。解压部署包后执行：
+## 架构
+
+```text
+Browser
+   │
+   ▼
+Flask Web ───────────────► SQLite
+   │                         ├─ 加密配置
+   │                         ├─ 节点与告警状态
+   │                         └─ 加密连接历史
+   │
+   └─ Scheduler ──────────► 3x-ui API
+              │
+              ├───────────► 本地 MaxMind MMDB
+              └───────────► 飞书自定义机器人
+```
+
+当前版本直接对接飞书自定义机器人，不依赖 AlertBridge。告警去重、重复提醒和恢复状态
+都由本项目维护。
+
+## 快速开始
+
+服务器需要：
+
+- Docker Engine
+- Docker Compose v2
+- OpenSSL
+- 能够通过 HTTPS 访问目标 3x-ui 面板
+- 3x-ui API Token
+- 飞书自定义机器人 Webhook、签名密钥和关键词
+
+克隆仓库并部署：
 
 ```sh
+git clone https://github.com/xiongwei-git/3x-ui-monitor.git
+cd 3x-ui-monitor
 ./scripts/deploy.sh
 ```
 
-脚本会自动生成 `.env` 和三组随机密钥，启动容器，并显示一次性安装码。默认只监听
-服务器的 `127.0.0.1:18088`，不会把管理页面直接暴露到公网。按照脚本输出，在 Mac
-上建立 SSH 隧道后访问 `http://127.0.0.1:18088`。
+部署脚本会：
 
-有域名时，先将域名解析到服务器，再执行：
+1. 生成应用密钥、加密密钥和一次性安装码。
+2. 创建持久化数据卷。
+3. 构建并启动监控容器。
+4. 默认只监听服务器的 `127.0.0.1:18088`。
+
+根据脚本输出建立 SSH 隧道：
+
+```sh
+ssh -L 18088:127.0.0.1:18088 <user>@<server-ip>
+```
+
+然后打开 `http://127.0.0.1:18088`，使用一次性安装码完成管理员、通知和第一个
+3x-ui 数据源配置。
+
+## 使用域名和 HTTPS
+
+先把域名解析到部署服务器，然后执行：
 
 ```sh
 ./scripts/deploy.sh --domain monitor.example.com
 ```
 
-该模式会启动 Caddy，自动申请和续期 HTTPS 证书，并设置安全 Cookie。云防火墙只需
-开放 SSH、`80/tcp`、`443/tcp` 和 `443/udp`；无需开放 `18088`。
+Caddy 会自动申请和续期证书。部署服务器需要允许：
 
-详细步骤见 [docs/deployment.md](docs/deployment.md)。
+- `80/tcp`
+- `443/tcp`
+- `443/udp`，用于 HTTP/3，可选
 
-## 重新部署与升级
+应用端口 `18088` 不需要开放到公网。
 
-`deploy.sh` 可以重复运行，不会重置 `.env`、管理员账号或 SQLite 数据卷。更新代码后
-使用相同命令即可重建容器。有域名的服务器会从 `.env` 读取已有域名，因此后续直接
-执行 `./scripts/deploy.sh` 也会继续使用 HTTPS 模式。
+## 3x-ui 数据源
 
-生成可上传到其他服务器的部署包：
+如果一个主面板已经管理其他节点，只需要添加主面板的一个 API Token。系统会调用
+主面板的聚合接口，自动发现节点并标记客户端来源。
 
-```sh
-./scripts/package.sh
-```
+没有接入主面板的独立 3x-ui，需要作为单独数据源添加。
 
-发布包写入 `dist/`，包含源码、Compose 配置和文档，不包含 `.env`、数据库或备份。
+API Token 是完整管理员凭据。本项目虽然只调用查询接口，仍会按高敏感凭据处理：
 
-正式公网部署建议放在 HTTPS 反向代理后，将 `.env` 中的
-`COOKIE_SECURE=true`，并限制管理页面来源地址。
+- 使用 `APP_ENCRYPTION_KEY` 加密后写入 SQLite。
+- 不写入日志、通知或页面源代码。
+- 默认拒绝 HTTP 面板地址，避免 Token 明文传输。
 
-## 备份与迁移
+## GeoIP 数据库
 
-```sh
-./scripts/backup.sh
-```
+地区和 ASN 信息来自本地 MaxMind MMDB，不会对每个客户端 IP 发起外部查询。
 
-备份同时包含一致性 SQLite 快照和 `.env`。恢复时必须保留原
-`APP_ENCRYPTION_KEY`，否则已加密的 API Token 和飞书密钥无法解密。
-备份文件包含应用密钥，应按服务器密码同等级别保管。
+服务启动后，在“IP 数据库”页面上传：
 
-迁移流程：复制项目、恢复 `.env` 和数据库、启动新容器、验证轮询，再停止旧实例。
-同一数据库不应同时由两个运行实例写入。
+- `GeoLite2-City.mmdb`
+- `GeoLite2-ASN.mmdb`
 
-## 网络要求
+后台会验证数据库类型和大小，原子替换文件，保留一个上一版本，并立即热加载。缺少
+MMDB 不会影响连接采集，只会让对应地区或 ASN 字段显示为 `-`。
 
-- 监控服务器必须能通过 HTTPS 访问各 3x-ui 面板。
-- 3x-ui 面板若有限制来源地址，需要放行监控服务器的公网出口 IP。
-- 飞书机器人 IP 白名单也应添加监控服务器的公网出口 IP，而不是日常访问电脑的 IP。
-- `ALLOW_HTTP=false` 默认保持不变，避免 API Token 通过明文 HTTP 传输。
-
-## GeoIP 与完整 IP
-
-实时接入页面使用本地 MaxMind MMDB，不会把客户端 IP 发送给第三方查询服务。服务
-启动后，管理员可以在“IP 数据库”页面分别上传 `GeoLite2-City.mmdb` 和
-`GeoLite2-ASN.mmdb`。后台会验证 MMDB 类型和大小，原子替换文件，保留一个上一版本，
-并立即热加载；不需要重启容器。
-
-GeoIP 文件保存在独立 Docker 命名卷 `geoip-data`，不与 SQLite、加密连接历史或应用
-代码混放。单个上传文件默认上限为 128 MiB。
-
-需要自动更新时，复制并填写只保存在部署服务器上的更新配置：
+需要自动更新时：
 
 ```sh
 cp .geoip.env.example .geoip.env
@@ -116,27 +151,52 @@ chmod 600 .geoip.env
 docker compose -f compose.yaml -f compose.geoip.yaml up -d
 ```
 
-可选更新服务使用 MaxMind 官方 `geoipupdate` 镜像，每 24 小时检查 City 和 ASN 数据。
-更新凭据只进入更新容器，不进入监控应用。MMDB 和 `.geoip.env` 都不包含在发布包中。
-缺少数据库时，完整 IP、客户端和来源节点仍然采集，地区或 ASN 显示为 `-`。
+更新服务使用 MaxMind 官方 `geoipupdate` 镜像，每 24 小时检查 City 和 ASN 数据库。
+更新凭据只进入更新容器，不进入监控应用。
 
-完整 IP 使用 `APP_ENCRYPTION_KEY` 加密后存入 SQLite，并使用不可逆 HMAC 指纹去重；
-默认保留 7 天，过期自动删除。完整 IP 不写入应用日志或通知。备份同时包含数据库和
-解密密钥，因此可以恢复 IP 历史，必须按敏感凭据保管。IP 地理位置是近似结果，不能
-用于判断具体地址或个人位置。
+## 安全与隐私
 
-## 默认阈值
+- 单管理员模式，首次配置需要一次性安装码。
+- 登录和首次配置有限速保护。
+- 所有写操作使用 CSRF 校验。
+- 容器以非 root 用户运行，根文件系统只读，并移除 Linux capabilities。
+- 完整客户端 IP 使用 Fernet 加密保存，并使用 HMAC 指纹去重和精确搜索。
+- 完整 IP 默认保留 7 天，过期自动清理。
+- 完整 IP 不进入日志或通知，连接页面使用 `Cache-Control: no-store`。
+- MMDB 位于独立 `geoip-data` 数据卷，不与 SQLite 或应用代码混放。
+- 默认仅绑定环回地址；公网访问应使用 HTTPS。
 
-- 轮询周期：5 分钟
-- 在线客户端与实时接入刷新：10 秒
-- 完整 IP 加密保留：7 天
-- 当前活跃判断窗口：30 秒
-- 节点心跳：180 秒
-- 30 分钟来源 IP：4 个警告、8 个严重
-- 折算 5 分钟流量：5 GiB 警告、15 GiB 严重
-- 未恢复异常：6 小时重复提醒
+IP 地理位置只能作为近似信息。VPN、移动网络、CDN、代理和 Anycast 都可能让结果与
+客户端实际位置不同。
 
-## 本地测试
+## 备份与升级
+
+创建备份：
+
+```sh
+./scripts/backup.sh
+```
+
+备份包含一致性 SQLite 快照和 `.env`。必须保留原 `APP_ENCRYPTION_KEY`，否则无法
+解密 API Token、通知密钥和完整 IP 历史。
+
+升级代码后重新运行部署脚本：
+
+```sh
+./scripts/deploy.sh
+```
+
+脚本会保留现有 `.env` 和 Docker 数据卷。
+
+## 文档
+
+- [部署与运维](docs/deployment.md)
+- [架构和 3x-ui API 边界](docs/architecture.md)
+- [安全部署决策](docs/decisions/001-secure-docker-deployment.md)
+- [连接历史与本地 GeoIP 决策](docs/decisions/002-encrypted-client-connection-history.md)
+- [IP 数据库管理决策](docs/decisions/003-admin-managed-geoip-databases.md)
+
+## 本地开发
 
 ```sh
 python3 -m venv .venv
@@ -144,3 +204,11 @@ python3 -m venv .venv
 pip install -r requirements-dev.txt
 pytest -q
 ```
+
+生成可分发的 Docker 部署包：
+
+```sh
+./scripts/package.sh
+```
+
+发布包会写入 `dist/`，不包含 `.env`、`.geoip.env`、SQLite、MMDB 或其他运行时数据。

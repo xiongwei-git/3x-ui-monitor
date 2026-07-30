@@ -1,8 +1,7 @@
 # Docker 部署指南
 
-本指南只适用于 `ThreeXUIMonitor` Docker/Web 版本。新加坡服务器现有的 systemd
-脚本监控由 `/Users/tedxiong/CodeX/ThreeXUIScriptMonitor` 维护，部署本项目不会迁移、
-替换或停用该实例。
+本指南适用于 `3x-ui Monitor` Docker/Web 版本。监控服务可以独立部署，只需要能够
+通过 HTTPS 访问目标 3x-ui API，不需要读取 3x-ui 本机文件或 SQLite 数据库。
 
 ## 1. 服务器准备
 
@@ -55,8 +54,8 @@ Caddy 会自动申请证书。首次签发前，域名必须已经解析到这�
 2. 飞书 Webhook、签名密钥和关键词。
 3. 3x-ui 主面板地址和 API Token。
 
-若新加坡主面板已经管理其他节点，只添加这一个主面板 Token；独立面板才需要单独
-添加。飞书 IP 白名单必须包含监控服务器的公网出口 IP。
+若主面板已经管理其他节点，只添加这一个主面板 Token；没有接入主面板的独立面板
+才需要单独添加。飞书 IP 白名单必须包含监控服务器的公网出口 IP。
 
 ## 5. 配置本地 GeoIP 数据
 

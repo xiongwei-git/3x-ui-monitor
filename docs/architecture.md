@@ -7,9 +7,10 @@ Scheduler -> 3x-ui API adapters -> normalized snapshots -> anomaly engine
                                                 -> Feishu signed webhook
 ```
 
-This is the remote-API Docker monitor. The Singapore-local systemd monitor is a separate project
-at `/Users/tedxiong/CodeX/ThreeXUIScriptMonitor`; it reads local SQLite and sends AlertBridge
-events. The two implementations do not share runtime state, credentials, or deduplication.
+The monitor is an independent remote-API service. It only needs HTTPS access to each configured
+3x-ui panel and does not read the panel's local database, executable, or service manager. For a
+host-local, no-UI alternative, see
+[3x-ui-monitor-lite](https://github.com/xiongwei-git/3x-ui-monitor-lite).
 
 The scheduler uses two cadences. A 10-second presence poll reads the paged client list plus
 `clientIpsByGuid`, updates online flags, and stores attributed full IP observations. The five-minute
