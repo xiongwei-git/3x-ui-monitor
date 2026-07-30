@@ -196,6 +196,10 @@ IP 地理位置只能作为近似信息。VPN、移动网络、CDN、代理和 A
 - [连接历史与本地 GeoIP 决策](docs/decisions/002-encrypted-client-connection-history.md)
 - [IP 数据库管理决策](docs/decisions/003-admin-managed-geoip-databases.md)
 
+## 许可证
+
+本项目采用 [Apache License 2.0](LICENSE) 开源。
+
 ## 本地开发
 
 ```sh
