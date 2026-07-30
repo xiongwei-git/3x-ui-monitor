@@ -18,7 +18,7 @@ mkdir -p "$BUNDLE" "$(dirname "$DESTINATION")"
 for item in \
   app docs scripts tests \
   .dockerignore .env.example .geoip.env.example .gitignore \
-  Caddyfile Dockerfile README.md \
+  Caddyfile Dockerfile LICENSE README.md \
   compose.yaml compose.caddy.yaml compose.geoip.yaml pyproject.toml \
   requirements.txt requirements-dev.txt wsgi.py
 do

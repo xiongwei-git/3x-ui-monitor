@@ -42,6 +42,7 @@ def test_release_bundle_contains_deployment_files_but_no_runtime_secrets(tmp_pat
     assert "ThreeXUIMonitor/compose.caddy.yaml" in names
     assert "ThreeXUIMonitor/compose.geoip.yaml" in names
     assert "ThreeXUIMonitor/.geoip.env.example" in names
+    assert "ThreeXUIMonitor/LICENSE" in names
     assert "ThreeXUIMonitor/scripts/deploy.sh" in names
     assert "ThreeXUIMonitor/.env" not in names
     assert "ThreeXUIMonitor/.geoip.env" not in names
